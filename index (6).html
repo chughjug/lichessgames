@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lichess Masters Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0b0d12;--surf:#13161e;--surf2:#1c2030;--surf3:#242840;
+  --border:#252b3a;--border2:#323a52;
+  --text:#ddd8cc;--muted:#6e7a96;--faint:#3a4258;
+  --gold:#c8a84b;--gold2:#8a6e28;--gold-glow:rgba(200,168,75,.15);
+  --green:#3a7a50;--red:#7a3a3a;
+  --radius:6px;
+  --font-ui:'DM Sans',system-ui,sans-serif;
+  --font-head:'Playfair Display',Georgia,serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+html{height:100%}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:var(--font-ui);font-size:14px;
+  min-height:100%;display:flex;flex-direction:column;
+  background-image:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(200,168,75,.07),transparent);
+}
+
+/* HEADER */
+header{
+  border-bottom:1px solid var(--border);padding:0 24px;height:56px;
+  display:flex;align-items:center;gap:16px;
+  background:rgba(19,22,30,.85);backdrop-filter:blur(8px);
+  position:sticky;top:0;z-index:100;
+}
+.logo{font-family:var(--font-head);font-size:20px;color:var(--gold);letter-spacing:-.3px;white-space:nowrap}
+.logo span{color:var(--muted);font-weight:400;font-style:italic;font-size:13px;margin-left:6px}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.token-status{font-size:11px;padding:3px 10px;border-radius:20px;border:1px solid var(--border)}
+.token-status.ok{border-color:#3a6a3a;color:#7ab87a;background:rgba(58,106,58,.1)}
+.token-status.missing{border-color:var(--gold2);color:var(--gold);background:var(--gold-glow)}
+
+/* LAYOUT */
+.layout{display:flex;flex:1;min-height:0}
+
+/* SIDEBAR */
+aside{
+  width:316px;min-width:316px;border-right:1px solid var(--border);
+  padding:16px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;
+  background:rgba(13,15,20,.5);
+}
+.section{margin-bottom:2px}
+.section-head{
+  display:flex;align-items:center;gap:8px;padding:7px 10px;
+  cursor:pointer;user-select:none;border-radius:var(--radius);
+  color:var(--muted);font-size:11px;font-weight:500;letter-spacing:.7px;text-transform:uppercase;
+  transition:color .15s,background .15s;
+}
+.section-head:hover{background:var(--surf2);color:var(--text)}
+.section-head .ch{margin-left:auto;transition:transform .2s;font-size:10px}
+.section-head.open .ch{transform:rotate(90deg)}
+.section-body{padding:8px 2px 6px;display:none;flex-direction:column;gap:10px}
+.section-body.open{display:flex}
+
+/* FORM */
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;color:var(--muted);font-weight:500}
+.field input,.field select{
+  background:var(--surf2);border:1px solid var(--border);
+  color:var(--text);border-radius:var(--radius);
+  padding:7px 10px;font-family:var(--font-ui);font-size:13px;
+  outline:none;transition:border-color .15s,background .15s;width:100%;
+}
+.field input:focus,.field select:focus{border-color:var(--gold2);background:var(--surf3)}
+.field select option{background:var(--surf2)}
+.field input::placeholder{color:var(--faint)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* Autocomplete */
+.ac-wrap{position:relative}
+.ac-drop{
+  position:absolute;top:calc(100% + 2px);left:0;right:0;z-index:200;
+  background:var(--surf3);border:1px solid var(--border2);border-radius:var(--radius);
+  max-height:190px;overflow-y:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5);
+}
+.ac-drop.show{display:block}
+.ac-item{
+  padding:7px 12px;cursor:pointer;font-size:12px;
+  display:flex;justify-content:space-between;align-items:center;
+  border-bottom:1px solid var(--border);
+}
+.ac-item:last-child{border-bottom:none}
+.ac-item:hover,.ac-item.hi{background:var(--surf2)}
+.ac-eco{color:var(--gold);font-family:var(--font-mono);font-size:10px}
+
+/* Button groups */
+.btn-group{display:flex;gap:4px}
+.grp-btn{
+  flex:1;padding:5px 2px;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--surf2);color:var(--muted);cursor:pointer;
+  font-size:12px;text-align:center;transition:all .15s;font-family:var(--font-ui);
+}
+.grp-btn:hover{border-color:var(--border2)}
+.grp-btn.active{border-color:var(--gold);background:var(--gold-glow);color:var(--gold)}
+.grp-btn.active.w{border-color:#3a6a3a;background:rgba(58,106,58,.12);color:#7ab87a}
+.grp-btn.active.b{border-color:#6a3a3a;background:rgba(106,58,58,.12);color:#b87a7a}
+
+/* Toggle */
+.tog-row{display:flex;align-items:center;justify-content:space-between}
+.tog-row label:first-child{font-size:12px;color:var(--muted)}
+.tog{position:relative;width:36px;height:20px;cursor:pointer}
+.tog input{opacity:0;width:0;height:0}
+.tog-track{position:absolute;inset:0;background:var(--faint);border-radius:10px;transition:background .2s}
+.tog input:checked+.tog-track{background:var(--gold2)}
+.tog-thumb{position:absolute;top:3px;left:3px;width:14px;height:14px;background:#fff;border-radius:50%;transition:transform .2s}
+.tog input:checked~.tog-thumb{transform:translateX(16px)}
+
+/* Run button */
+.run-wrap{padding:14px 2px 2px}
+.run-btn{
+  width:100%;padding:11px;border:none;border-radius:var(--radius);
+  background:var(--gold);color:#1a1200;font-family:var(--font-ui);
+  font-size:14px;font-weight:500;cursor:pointer;letter-spacing:.3px;
+  transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.run-btn:hover{background:#d4b45a;transform:translateY(-1px);box-shadow:0 4px 16px rgba(200,168,75,.3)}
+.run-btn:active{transform:none}
+.run-btn:disabled{background:var(--surf3);color:var(--muted);cursor:not-allowed;transform:none;box-shadow:none}
+
+/* MAIN */
+main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.status-bar{
+  padding:10px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;min-height:42px;
+  background:rgba(13,15,20,.35);
+}
+.status-txt{color:var(--muted);font-size:12px;flex:1}
+.badge{
+  padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;
+  background:var(--surf2);border:1px solid var(--border);color:var(--gold);display:none;
+}
+.dl-all{
+  padding:5px 14px;border:1px solid var(--border2);border-radius:var(--radius);
+  background:var(--surf2);color:var(--muted);cursor:pointer;font-size:12px;
+  transition:all .15s;display:none;font-family:var(--font-ui);
+}
+.dl-all:hover{border-color:var(--gold2);color:var(--gold)}
+.dl-all:disabled{opacity:.5;cursor:not-allowed}
+
+/* Spinner */
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{
+  width:20px;height:20px;border:2px solid var(--faint);
+  border-top-color:var(--gold);border-radius:50%;
+  animation:spin .8s linear infinite;display:none;flex-shrink:0;
+}
+
+/* TABLE */
+.results-wrap{flex:1;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{
+  padding:10px 14px;text-align:left;font-weight:500;
+  font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);
+  border-bottom:1px solid var(--border);position:sticky;top:0;
+  background:var(--surf);cursor:pointer;user-select:none;white-space:nowrap;
+}
+thead th:hover{color:var(--text)}
+thead th.sorted{color:var(--gold)}
+tbody tr{border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s}
+tbody tr:hover{background:var(--surf2)}
+tbody tr.sel{background:var(--gold-glow);border-left:2px solid var(--gold)}
+td{padding:9px 14px;vertical-align:middle}
+.c-num{color:var(--muted);font-size:11px;width:32px}
+.c-id{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.c-name{font-weight:500}
+.c-elo{color:var(--muted);font-size:11px;font-family:var(--font-mono)}
+.r-w{color:#7ab87a;font-weight:600;font-family:var(--font-mono);font-size:12px}
+.r-b{color:#b87a7a;font-weight:600;font-family:var(--font-mono);font-size:12px}
+.r-d{color:var(--gold);font-weight:600;font-family:var(--font-mono);font-size:12px}
+.c-yr{color:var(--muted);font-size:12px}
+.c-spd{color:var(--faint);font-size:11px;text-transform:capitalize}
+.pgn-btn{
+  padding:3px 10px;border:1px solid var(--border2);border-radius:var(--radius);
+  background:transparent;color:var(--muted);cursor:pointer;font-size:11px;
+  transition:all .15s;font-family:var(--font-ui);
+}
+.pgn-btn:hover{border-color:var(--gold2);color:var(--gold);background:var(--gold-glow)}
+.empty{
+  padding:80px 20px;text-align:center;color:var(--faint);
+  font-family:var(--font-head);font-size:18px;font-style:italic;
+}
+.empty p{font-family:var(--font-ui);font-size:12px;margin-top:8px}
+
+/* PGN PANEL */
+.pgn-panel{
+  border-top:1px solid var(--border);background:var(--surf);
+  display:none;flex-direction:column;max-height:320px;
+}
+.pgn-panel.open{display:flex}
+.pgn-hdr{
+  padding:9px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;min-height:42px;
+  background:rgba(13,15,20,.4);
+}
+.pgn-title{font-family:var(--font-head);font-size:14px}
+.pgn-meta{font-size:11px;color:var(--muted);margin-top:1px}
+.pgn-acts{margin-left:auto;display:flex;gap:6px}
+.pgn-act{
+  padding:4px 11px;border:1px solid var(--border2);border-radius:var(--radius);
+  background:transparent;color:var(--muted);cursor:pointer;font-size:11px;
+  transition:all .15s;font-family:var(--font-ui);
+}
+.pgn-act:hover{border-color:var(--gold2);color:var(--gold)}
+.pgn-close{
+  padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius);
+  background:transparent;color:var(--muted);cursor:pointer;font-size:12px;
+  font-family:var(--font-ui);
+}
+.pgn-close:hover{color:var(--text)}
+.pgn-body{overflow-y:auto;padding:14px 16px;flex:1}
+.pgn-txt{
+  font-family:var(--font-mono);font-size:12px;line-height:1.75;
+  white-space:pre-wrap;word-break:break-all;
+}
+.pgn-tag{color:var(--muted)}
+.pgn-val{color:#b8a87a}
+.pgn-moves{color:var(--text)}
+.pgn-loading{color:var(--muted);font-size:13px}
+.pgn-error{color:#c47a7a;font-size:13px}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--faint);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--border2)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">♟ Masters Explorer <span>Lichess DB</span></div>
+  <div class="header-right">
+    <div class="token-status" id="tokenStatus">checking…</div>
+  </div>
+</header>
+
+<div class="layout">
+<aside>
+
+  <!-- Opening -->
+  <div class="section">
+    <div class="section-head open" onclick="toggleSec(this)">
+      <span>♟</span> Opening <span class="ch">▶</span>
+    </div>
+    <div class="section-body open">
+      <div class="field">
+        <label>Name <span style="color:var(--faint)">(type to search)</span></label>
+        <div class="ac-wrap">
+          <input id="openingName" type="text" placeholder="Sicilian Najdorf, Ruy Lopez…" autocomplete="off">
+          <div class="ac-drop" id="acDrop"></div>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>ECO Code</label><input id="ecoInput" type="text" placeholder="B90, E60…" maxlength="4"></div>
+        <div class="field"><label>Max Games</label><input id="maxGames" type="number" value="15" min="1" max="100"></div>
+      </div>
+      <div class="field">
+        <label>UCI Moves <span style="color:var(--faint)">(overrides above)</span></label>
+        <input id="uciMoves" type="text" placeholder="e2e4 c7c5 g1f3 d7d6…">
+      </div>
+    </div>
+  </div>
+
+  <!-- Date -->
+  <div class="section">
+    <div class="section-head open" onclick="toggleSec(this)">
+      <span>📅</span> Date Range <span class="ch">▶</span>
+    </div>
+    <div class="section-body open">
+      <div class="row2">
+        <div class="field"><label>From Year</label><input id="sinceYear" type="number" placeholder="2015" min="1952" max="2099"></div>
+        <div class="field"><label>To Year</label><input id="untilYear" type="number" placeholder="2024" min="1952" max="2099"></div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>From Month</label>
+          <select id="sinceMonth"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select>
+        </div>
+        <div class="field">
+          <label>To Month</label>
+          <select id="untilMonth"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Player -->
+  <div class="section">
+    <div class="section-head open" onclick="toggleSec(this)">
+      <span>👤</span> Player <span class="ch">▶</span>
+    </div>
+    <div class="section-body open">
+      <div class="field"><label>Name <span style="color:var(--faint)">(partial match)</span></label><input id="playerName" type="text" placeholder="Carlsen, Anand…"></div>
+      <div class="field">
+        <label>Plays as</label>
+        <div class="btn-group" id="playerColor">
+          <button class="grp-btn active" data-v="either">Either</button>
+          <button class="grp-btn" data-v="white">♔ White</button>
+          <button class="grp-btn" data-v="black">♚ Black</button>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Min Elo</label><input id="playerMinElo" type="number" placeholder="2800" min="1000" max="3500"></div>
+        <div class="field"><label>Max Elo</label><input id="playerMaxElo" type="number" placeholder="" min="1000" max="3500"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Opponent -->
+  <div class="section">
+    <div class="section-head" onclick="toggleSec(this)">
+      <span>🤝</span> Opponent <span class="ch">▶</span>
+    </div>
+    <div class="section-body">
+      <div class="field"><label>Name <span style="color:var(--faint)">(partial match)</span></label><input id="opponentName" type="text" placeholder="Nakamura, Kasparov…"></div>
+      <div class="field">
+        <label>Plays as</label>
+        <div class="btn-group" id="opponentColor">
+          <button class="grp-btn active" data-v="either">Either</button>
+          <button class="grp-btn" data-v="white">♔ White</button>
+          <button class="grp-btn" data-v="black">♚ Black</button>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Min Elo</label><input id="opponentMinElo" type="number" placeholder="2600" min="1000" max="3500"></div>
+        <div class="field"><label>Max Elo</label><input id="opponentMaxElo" type="number" placeholder="" min="1000" max="3500"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Elo Filters -->
+  <div class="section">
+    <div class="section-head" onclick="toggleSec(this)">
+      <span>📊</span> Elo Filters <span class="ch">▶</span>
+    </div>
+    <div class="section-body">
+      <div class="field">
+        <label>Both Players — Min / Max</label>
+        <div class="row2"><input id="minElo" type="number" placeholder="Min 2600" min="1000" max="3500"><input id="maxElo" type="number" placeholder="Max" min="1000" max="3500"></div>
+      </div>
+      <div class="field">
+        <label>White — Min / Max</label>
+        <div class="row2"><input id="whiteMinElo" type="number" placeholder="Min" min="1000" max="3500"><input id="whiteMaxElo" type="number" placeholder="Max" min="1000" max="3500"></div>
+      </div>
+      <div class="field">
+        <label>Black — Min / Max</label>
+        <div class="row2"><input id="blackMinElo" type="number" placeholder="Min" min="1000" max="3500"><input id="blackMaxElo" type="number" placeholder="Max" min="1000" max="3500"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Avg Elo Min</label><input id="minAvgElo" type="number" placeholder="2700" min="1000" max="3500"></div>
+        <div class="field"><label>Max Elo Diff</label><input id="maxEloDiff" type="number" placeholder="100" min="0" max="1000"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Settings -->
+  <div class="section">
+    <div class="section-head open" onclick="toggleSec(this)">
+      <span>⚙️</span> Game Settings <span class="ch">▶</span>
+    </div>
+    <div class="section-body open">
+      <div class="field">
+        <label>Result</label>
+        <div class="btn-group" id="resultBtns">
+          <button class="grp-btn active" data-v="">Any</button>
+          <button class="grp-btn" data-v="1-0">1-0</button>
+          <button class="grp-btn" data-v="0-1">0-1</button>
+          <button class="grp-btn" data-v="1/2-1/2">½-½</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Speed</label>
+        <select id="speedSel">
+          <option value="">Any</option>
+          <option value="classical">Classical</option>
+          <option value="rapid">Rapid</option>
+          <option value="blitz">Blitz</option>
+          <option value="bullet">Bullet</option>
+        </select>
+      </div>
+      <div class="tog-row">
+        <label>Exclude draws</label>
+        <label class="tog"><input type="checkbox" id="exDraws"><div class="tog-track"></div><div class="tog-thumb"></div></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="run-wrap">
+    <button class="run-btn" id="runBtn" onclick="runSearch()">♟ Search Masters DB</button>
+  </div>
+
+</aside>
+
+<!-- MAIN -->
+<main>
+  <div class="status-bar">
+    <div class="spinner" id="spinner"></div>
+    <span class="status-txt" id="statusTxt">Configure filters and click Search</span>
+    <span class="badge" id="badge"></span>
+    <button class="dl-all" id="dlAllBtn" onclick="downloadAll()">⬇ Download All PGNs</button>
+  </div>
+
+  <div class="results-wrap" id="resultsWrap">
+    <div class="empty" id="emptyState">♟ Masters Database Explorer<p>Set filters and click Search</p></div>
+    <table id="tbl" style="display:none">
+      <thead><tr>
+        <th class="c-num">#</th>
+        <th onclick="sortBy('id')">ID <span id="s-id"></span></th>
+        <th onclick="sortBy('white')">White <span id="s-white"></span></th>
+        <th onclick="sortBy('welo')">Elo <span id="s-welo"></span></th>
+        <th onclick="sortBy('black')">Black <span id="s-black"></span></th>
+        <th onclick="sortBy('belo')">Elo <span id="s-belo"></span></th>
+        <th onclick="sortBy('result')">Result <span id="s-result"></span></th>
+        <th onclick="sortBy('year')">Year <span id="s-year"></span></th>
+        <th>Speed</th>
+        <th></th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- PGN Panel -->
+  <div class="pgn-panel" id="pgnPanel">
+    <div class="pgn-hdr">
+      <div>
+        <div class="pgn-title" id="pgnTitle">—</div>
+        <div class="pgn-meta" id="pgnMeta"></div>
+      </div>
+      <div class="pgn-acts">
+        <button class="pgn-act" id="copyBtn" onclick="copyPGN()">📋 Copy</button>
+        <button class="pgn-act" onclick="dlPGN()">⬇ Download</button>
+        <button class="pgn-close" onclick="closePGN()">✕</button>
+      </div>
+    </div>
+    <div class="pgn-body" id="pgnBody"></div>
+  </div>
+</main>
+</div>
+
+<script>
+// ── OPENINGS ─────────────────────────────────────────────────
+const OPENINGS={
+  "Sicilian":["B20","e2e4 c7c5"],
+  "Sicilian Najdorf":["B90","e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6"],
+  "Sicilian Dragon":["B70","e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 g7g6"],
+  "Sicilian Scheveningen":["B80","e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 e7e6"],
+  "Sicilian Sveshnikov":["B33","e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g8f6 b1c3 e7e5"],
+  "Sicilian Kan":["B41","e2e4 c7c5 g1f3 e7e6 d2d4 c5d4 f3d4 a7a6"],
+  "Sicilian Taimanov":["B46","e2e4 c7c5 g1f3 e7e6 d2d4 c5d4 f3d4 b8c6"],
+  "Sicilian Classical":["B56","e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3"],
+  "Sicilian Alapin":["B22","e2e4 c7c5 c2c3"],
+  "Sicilian Grand Prix":["B23","e2e4 c7c5 b1c3 b8c6 g2g3"],
+  "Sicilian Rossolimo":["B30","e2e4 c7c5 g1f3 b8c6 f1b5"],
+  "Sicilian Paulsen":["B44","e2e4 c7c5 g1f3 e7e6 d2d4 c5d4 f3d4 b8c6"],
+  "Ruy Lopez":["C60","e2e4 e7e5 g1f3 b8c6 f1b5"],
+  "Berlin Defence":["C65","e2e4 e7e5 g1f3 b8c6 f1b5 g8f6"],
+  "Marshall Attack":["C89","e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 f1a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 e8g8 c2c3 d7d5"],
+  "Ruy Lopez Closed":["C84","e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 f1a4 g8f6 e1g1 f8e7"],
+  "Ruy Lopez Exchange":["C68","e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5c6"],
+  "Ruy Lopez Open":["C80","e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 f1a4 g8f6 e1g1 g8e4"],
+  "Italian":["C50","e2e4 e7e5 g1f3 b8c6 f1c4"],
+  "Giuoco Piano":["C54","e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4"],
+  "Evans Gambit":["C51","e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b2b4"],
+  "Two Knights":["C55","e2e4 e7e5 g1f3 b8c6 f1c4 g8f6"],
+  "Scotch":["C45","e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4"],
+  "Petrov":["C42","e2e4 e7e5 g1f3 g8f6"],
+  "King's Gambit":["C30","e2e4 e7e5 f2f4"],
+  "Vienna":["C25","e2e4 e7e5 b1c3"],
+  "Four Knights":["C47","e2e4 e7e5 g1f3 b8c6 b1c3 g8f6"],
+  "Philidor":["C41","e2e4 e7e5 g1f3 d7d6"],
+  "Bishop's Opening":["C23","e2e4 e7e5 f1c4"],
+  "French Defence":["C00","e2e4 e7e6 d2d4 d7d5"],
+  "French Winawer":["C15","e2e4 e7e6 d2d4 d7d5 b1c3 f8b4"],
+  "French Classical":["C11","e2e4 e7e6 d2d4 d7d5 b1c3 g8f6"],
+  "French Tarrasch":["C03","e2e4 e7e6 d2d4 d7d5 b1d2"],
+  "French Advance":["C02","e2e4 e7e6 d2d4 d7d5 e4e5"],
+  "French Exchange":["C01","e2e4 e7e6 d2d4 d7d5 e4d5 e6d5"],
+  "Caro-Kann":["B10","e2e4 c7c6 d2d4 d7d5"],
+  "Caro-Kann Classical":["B18","e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 f8f6 g1f3"],
+  "Caro-Kann Advance":["B12","e2e4 c7c6 d2d4 d7d5 e4e5"],
+  "Caro-Kann Exchange":["B13","e2e4 c7c6 d2d4 d7d5 e4d5 c6d5"],
+  "Caro-Kann Panov":["B13","e2e4 c7c6 d2d4 d7d5 e4d5 c6d5 c2c4"],
+  "Pirc":["B07","e2e4 d7d6 d2d4 g8f6 b1c3 g7g6"],
+  "Alekhine":["B02","e2e4 g8f6"],
+  "Modern":["B06","e2e4 g7g6"],
+  "Queen's Gambit":["D06","d2d4 d7d5 c2c4"],
+  "Queen's Gambit Declined":["D30","d2d4 d7d5 c2c4 e7e6"],
+  "QGD":["D30","d2d4 d7d5 c2c4 e7e6"],
+  "Queen's Gambit Accepted":["D20","d2d4 d7d5 c2c4 d5c4"],
+  "QGA":["D20","d2d4 d7d5 c2c4 d5c4"],
+  "Slav":["D10","d2d4 d7d5 c2c4 c7c6"],
+  "Semi-Slav":["D43","d2d4 d7d5 c2c4 c7c6 g1f3 g8f6 b1c3 e7e6"],
+  "Meran":["D47","d2d4 d7d5 c2c4 c7c6 g1f3 g8f6 b1c3 e7e6 e2e3 b8d7 f1d3 d5c4 d3c4 b7b5"],
+  "Moscow Variation":["D43","d2d4 d7d5 c2c4 c7c6 g1f3 g8f6 b1c3 e7e6 c1g5 h7h6"],
+  "Exchange Slav":["D10","d2d4 d7d5 c2c4 c7c6 c4d5 c6d5"],
+  "King's Indian":["E60","d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3"],
+  "King's Indian Classical":["E91","d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8 f1e2 e7e5"],
+  "King's Indian Samisch":["E81","d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 f2f3"],
+  "King's Indian Four Pawns":["E76","d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 f2f4"],
+  "King's Indian Averbakh":["E73","d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 c1e3"],
+  "Nimzo-Indian":["E20","d2d4 g8f6 c2c4 e7e6 b1c3 f8b4"],
+  "Nimzo-Indian Classical":["E32","d2d4 g8f6 c2c4 e7e6 b1c3 f8b4 d1c2"],
+  "Nimzo-Indian Rubinstein":["E46","d2d4 g8f6 c2c4 e7e6 b1c3 f8b4 e2e3"],
+  "Queen's Indian":["E12","d2d4 g8f6 c2c4 e7e6 g1f3 b7b6"],
+  "Bogo-Indian":["E11","d2d4 g8f6 c2c4 e7e6 g1f3 f8b4"],
+  "Grunfeld":["D70","d2d4 g8f6 c2c4 g7g6 b1c3 d7d5"],
+  "Grunfeld Exchange":["D85","d2d4 g8f6 c2c4 g7g6 b1c3 d7d5 c4d5 f6d5 e2e4"],
+  "Grunfeld Russian":["D72","d2d4 g8f6 c2c4 g7g6 b1c3 d7d5 g1f3 f8g7 d1b3"],
+  "Modern Benoni":["A70","d2d4 g8f6 c2c4 c7c5 d4d5 e7e6 b1c3 e6d5 c4d5 d7d6 e2e4 g7g6"],
+  "Dutch":["A80","d2d4 f7f5"],
+  "Dutch Stonewall":["A90","d2d4 f7f5 c2c4 g8f6 g2g3 e7e6 f1g2 d7d5"],
+  "Dutch Leningrad":["A87","d2d4 f7f5 c2c4 g8f6 g2g3 g7g6 f1g2 f8g7 g1f3 e8g8"],
+  "Catalan":["E00","d2d4 g8f6 c2c4 e7e6 g2g3 d7d5 f1g2"],
+  "Open Catalan":["E04","d2d4 g8f6 c2c4 e7e6 g2g3 d7d5 f1g2 d5c4"],
+  "Closed Catalan":["E06","d2d4 g8f6 c2c4 e7e6 g2g3 d7d5 f1g2 f8e7 g1f3 e8g8"],
+  "English":["A10","c2c4"],
+  "English Symmetrical":["A30","c2c4 c7c5"],
+  "English Four Knights":["A28","c2c4 e7e5 b1c3 g8f6 g1f3 b8c6"],
+  "Reti":["A07","g1f3 d7d5 g2g3"],
+  "London System":["D02","d2d4 d7d5 g1f3 g8f6 c1f4"],
+  "London":["D02","d2d4 d7d5 g1f3 g8f6 c1f4"],
+  "Trompowsky":["A45","d2d4 g8f6 c1g5"],
+  "Torre Attack":["A46","d2d4 g8f6 g1f3 e7e6 c1g5"],
+};
+const OKS = Object.keys(OPENINGS);
+
+// ── AUTOCOMPLETE ──────────────────────────────────────────────
+const nameIn = document.getElementById('openingName');
+const acDrop = document.getElementById('acDrop');
+let acIdx = -1;
+nameIn.addEventListener('input', () => {
+  const q = nameIn.value.toLowerCase().trim();
+  acDrop.innerHTML=''; acIdx=-1;
+  if(!q){acDrop.classList.remove('show');return;}
+  const m = OKS.filter(k=>k.toLowerCase().includes(q)).slice(0,10);
+  if(!m.length){acDrop.classList.remove('show');return;}
+  m.forEach(k=>{
+    const d=document.createElement('div');
+    d.className='ac-item';
+    d.innerHTML=`<span>${k}</span><span class="ac-eco">${OPENINGS[k][0]}</span>`;
+    d.addEventListener('mousedown',e=>{e.preventDefault();selectOp(k);});
+    acDrop.appendChild(d);
+  });
+  acDrop.classList.add('show');
+});
+nameIn.addEventListener('keydown',e=>{
+  const items=acDrop.querySelectorAll('.ac-item');
+  if(e.key==='ArrowDown'){e.preventDefault();acIdx=Math.min(acIdx+1,items.length-1);hlAc(items);}
+  if(e.key==='ArrowUp'){e.preventDefault();acIdx=Math.max(acIdx-1,0);hlAc(items);}
+  if(e.key==='Enter'&&acIdx>=0){e.preventDefault();const ms=OKS.filter(k=>k.toLowerCase().includes(nameIn.value.toLowerCase()));selectOp(ms[acIdx]);}
+  if(e.key==='Escape') acDrop.classList.remove('show');
+});
+nameIn.addEventListener('blur',()=>setTimeout(()=>acDrop.classList.remove('show'),150));
+function hlAc(items){items.forEach((el,i)=>el.classList.toggle('hi',i===acIdx));}
+function selectOp(k){if(!k)return;nameIn.value=k;acDrop.classList.remove('show');document.getElementById('ecoInput').value='';document.getElementById('uciMoves').value='';}
+
+// ── UI HELPERS ────────────────────────────────────────────────
+function toggleSec(h){h.classList.toggle('open');h.nextElementSibling.classList.toggle('open');}
+
+function makeBtnGroup(id){
+  document.querySelectorAll(`#${id} .grp-btn`).forEach(b=>{
+    b.addEventListener('click',()=>{
+      document.querySelectorAll(`#${id} .grp-btn`).forEach(x=>x.classList.remove('active','w','b'));
+      b.classList.add('active');
+      if(b.dataset.v==='white') b.classList.add('w');
+      if(b.dataset.v==='black') b.classList.add('b');
+    });
+  });
+}
+makeBtnGroup('playerColor');
+makeBtnGroup('opponentColor');
+makeBtnGroup('resultBtns');
+function grpVal(id){return document.querySelector(`#${id} .active`)?.dataset.v??'';}
+
+function resolveOpening(){
+  const mv=document.getElementById('uciMoves').value.trim();
+  if(mv) return [mv.replace(/,/g,' ').split(/\s+/).join(','),'Custom moves'];
+  const eco=document.getElementById('ecoInput').value.trim().toUpperCase();
+  if(eco){
+    for(const[n,[e,m]] of Object.entries(OPENINGS)) if(e.startsWith(eco)) return[m.split(' ').join(','),`${n} (${e})`];
+    throw new Error(`ECO '${eco}' not found`);
+  }
+  const name=document.getElementById('openingName').value.trim();
+  if(name){
+    const lo=name.toLowerCase();
+    for(const[k,[e,m]] of Object.entries(OPENINGS)) if(k.toLowerCase()===lo) return[m.split(' ').join(','),`${k} (${e})`];
+    const p=Object.entries(OPENINGS).filter(([k])=>k.toLowerCase().includes(lo));
+    if(p.length){const[k,[e,m]]=p[0];return[m.split(' ').join(','),`${k} (${e})`];}
+    throw new Error(`Opening '${name}' not found`);
+  }
+  return['','All openings'];
+}
+
+const nv=id=>{const v=parseInt(document.getElementById(id).value);return isNaN(v)?null:v;};
+const sv=id=>document.getElementById(id).value.trim();
+
+function buildParams(movesCsv){
+  const p=new URLSearchParams();
+  if(movesCsv)                p.set('moves',movesCsv);
+  if(nv('sinceYear'))         p.set('since',nv('sinceYear'));
+  if(nv('untilYear'))         p.set('until',nv('untilYear'));
+  if(nv('sinceMonth'))        p.set('sinceMonth',nv('sinceMonth'));
+  if(nv('untilMonth'))        p.set('untilMonth',nv('untilMonth'));
+  if(sv('playerName'))        p.set('player',sv('playerName'));
+  const pc=grpVal('playerColor'); if(pc&&pc!=='either') p.set('playerColor',pc);
+  if(nv('playerMinElo'))      p.set('playerMinElo',nv('playerMinElo'));
+  if(nv('playerMaxElo'))      p.set('playerMaxElo',nv('playerMaxElo'));
+  if(sv('opponentName'))      p.set('opponent',sv('opponentName'));
+  const oc=grpVal('opponentColor'); if(oc&&oc!=='either') p.set('opponentColor',oc);
+  if(nv('opponentMinElo'))    p.set('opponentMinElo',nv('opponentMinElo'));
+  if(nv('opponentMaxElo'))    p.set('opponentMaxElo',nv('opponentMaxElo'));
+  if(nv('minElo'))            p.set('minElo',nv('minElo'));
+  if(nv('maxElo'))            p.set('maxElo',nv('maxElo'));
+  if(nv('whiteMinElo'))       p.set('whiteMinElo',nv('whiteMinElo'));
+  if(nv('whiteMaxElo'))       p.set('whiteMaxElo',nv('whiteMaxElo'));
+  if(nv('blackMinElo'))       p.set('blackMinElo',nv('blackMinElo'));
+  if(nv('blackMaxElo'))       p.set('blackMaxElo',nv('blackMaxElo'));
+  if(nv('minAvgElo'))         p.set('minAvgElo',nv('minAvgElo'));
+  if(nv('maxEloDiff'))        p.set('maxEloDiff',nv('maxEloDiff'));
+  const res=grpVal('resultBtns'); if(res) p.set('result',res);
+  if(sv('speedSel'))          p.set('speed',sv('speedSel'));
+  if(document.getElementById('exDraws').checked) p.set('excludeDraws','true');
+  p.set('max',nv('maxGames')||15);
+  return p;
+}
+
+// ── STATE ─────────────────────────────────────────────────────
+let allGames=[], curPgn=null, curId=null, sortKey='year', sortDir=-1;
+
+// ── SEARCH ───────────────────────────────────────────────────
+async function runSearch(){
+  let movesCsv, label;
+  try{[movesCsv,label]=resolveOpening();}catch(e){setStatus(`⚠ ${e.message}`);return;}
+
+  allGames=[];
+  clearTable();
+  document.getElementById('runBtn').disabled=true;
+  setStatus(`Searching: ${label}…`);
+  document.getElementById('spinner').style.display='block';
+
+  try{
+    const params=buildParams(movesCsv);
+    const r=await fetch(`/api/search?${params}`);
+    if(!r.ok){
+      const err=await r.json().catch(()=>({error:`HTTP ${r.status}`}));
+      throw new Error(err.error||`HTTP ${r.status}`);
+    }
+    allGames=await r.json();
+    renderTable();
+    setStatus(allGames.length?`Found ${allGames.length} game(s)`:'No games matched — try relaxing your filters');
+    if(allGames.length) document.getElementById('dlAllBtn').style.display='block';
+  }catch(e){
+    setStatus(`Error: ${e.message}`);
+  }finally{
+    document.getElementById('runBtn').disabled=false;
+    document.getElementById('spinner').style.display='none';
+  }
+}
+
+// ── TABLE ─────────────────────────────────────────────────────
+function clearTable(){
+  document.getElementById('tbody').innerHTML='';
+  document.getElementById('tbl').style.display='none';
+  document.getElementById('emptyState').style.display='block';
+  document.getElementById('badge').style.display='none';
+  document.getElementById('dlAllBtn').style.display='none';
+  closePGN();
+}
+
+function renderTable(){
+  document.getElementById('tbody').innerHTML='';
+  if(!allGames.length){document.getElementById('emptyState').style.display='block';return;}
+  document.getElementById('emptyState').style.display='none';
+  document.getElementById('tbl').style.display='table';
+  allGames.forEach((g,i)=>addRow(g,i+1));
+  const b=document.getElementById('badge');
+  b.textContent=`${allGames.length} game${allGames.length!==1?'s':''}`;
+  b.style.display='inline-block';
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+
+function addRow(g,i){
+  const rc=g.result==='1-0'?'r-w':g.result==='0-1'?'r-b':'r-d';
+  const tr=document.createElement('tr');
+  tr.dataset.id=g.id;
+  tr.innerHTML=`<td class="c-num">${i}</td><td class="c-id">${g.id}</td>`+
+    `<td class="c-name">${esc(g.white)}</td><td class="c-elo">${g.welo}</td>`+
+    `<td class="c-name">${esc(g.black)}</td><td class="c-elo">${g.belo}</td>`+
+    `<td class="${rc}">${g.result}</td><td class="c-yr">${g.year}</td>`+
+    `<td class="c-spd">${g.speed}</td>`+
+    `<td><button class="pgn-btn" onclick="loadPGN('${g.id}',event)">PGN</button></td>`;
+  tr.addEventListener('click',e=>{if(!e.target.closest('.pgn-btn')) loadPGN(g.id);});
+  document.getElementById('tbody').appendChild(tr);
+}
+
+function sortBy(k){
+  if(sortKey===k) sortDir*=-1; else{sortKey=k;sortDir=1;}
+  OKS.forEach(k2=>document.getElementById(`s-${k2}`)&&(document.getElementById(`s-${k2}`).textContent=''));
+  const el=document.getElementById(`s-${k}`);
+  if(el) el.textContent=sortDir===1?'↑':'↓';
+  document.querySelectorAll('thead th').forEach(th=>{
+    th.classList.toggle('sorted',th.textContent.includes(k));
+  });
+  allGames.sort((a,b)=>{const av=a[k]??'',bv=b[k]??'';return(av<bv?-1:av>bv?1:0)*sortDir;});
+  renderTable();
+}
+
+// ── PGN ──────────────────────────────────────────────────────
+async function loadPGN(id,e){
+  if(e) e.stopPropagation();
+  document.querySelectorAll('#tbody tr').forEach(r=>r.classList.toggle('sel',r.dataset.id===id));
+  curId=id; curPgn=null;
+  const panel=document.getElementById('pgnPanel');
+  panel.classList.add('open');
+  document.getElementById('pgnTitle').textContent=`Loading…`;
+  document.getElementById('pgnMeta').textContent='';
+  document.getElementById('pgnBody').innerHTML='<div class="pgn-loading">Fetching PGN…</div>';
+  try{
+    const r=await fetch(`/api/pgn/${id}`);
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    curPgn=await r.text();
+    if(!curPgn.trim().startsWith('[')) throw new Error('Invalid PGN response');
+    const h=t=>{const m=curPgn.match(new RegExp(`\\[${t} "(.+?)"`));return m?.[1]??'?';};
+    document.getElementById('pgnTitle').textContent=`${h('White')} vs ${h('Black')}`;
+    document.getElementById('pgnMeta').textContent=`${h('Event')} · ${h('Date')} · ${h('Result')} · ECO ${h('ECO')}`;
+    document.getElementById('pgnBody').innerHTML=renderPGN(curPgn);
+  }catch(err){
+    document.getElementById('pgnTitle').textContent='Error';
+    document.getElementById('pgnBody').innerHTML=`<div class="pgn-error">Failed: ${err.message}</div>`;
+  }
+}
+
+function renderPGN(pgn){
+  let out='<pre class="pgn-txt">';
+  let moves='';
+  for(const line of pgn.split('\n')){
+    const m=line.match(/^\[(\w+)\s+"(.+?)"\]$/);
+    if(m) out+=`<span class="pgn-tag">[${m[1]} </span><span class="pgn-val">"${esc(m[2])}"</span><span class="pgn-tag">]</span>\n`;
+    else if(line.trim()) moves+=esc(line)+'\n';
+  }
+  if(moves) out+=`\n<span class="pgn-moves">${moves}</span>`;
+  return out+'</pre>';
+}
+
+function closePGN(){
+  document.getElementById('pgnPanel').classList.remove('open');
+  document.querySelectorAll('#tbody tr').forEach(r=>r.classList.remove('sel'));
+  curId=null; curPgn=null;
+}
+
+function copyPGN(){
+  if(!curPgn) return;
+  navigator.clipboard.writeText(curPgn).then(()=>{
+    const b=document.getElementById('copyBtn');
+    b.textContent='✓ Copied!';
+    setTimeout(()=>b.textContent='📋 Copy',1500);
+  });
+}
+
+function dlPGN(){
+  if(!curPgn||!curId) return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([curPgn],{type:'text/plain'}));
+  a.download=`game_${curId}.pgn`; a.click();
+}
+
+// ── DOWNLOAD ALL ──────────────────────────────────────────────
+async function downloadAll(){
+  if(!allGames.length) return;
+  const btn=document.getElementById('dlAllBtn');
+  btn.textContent='⏳ Downloading…'; btn.disabled=true;
+  const pgns=[];
+  for(const g of allGames){
+    try{const r=await fetch(`/api/pgn/${g.id}`);if(r.ok) pgns.push(await r.text());await sleep(300);}
+    catch{}
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([pgns.join('\n\n')],{type:'text/plain'}));
+  a.download='masters_games.pgn'; a.click();
+  btn.textContent=`✓ ${pgns.length} PGN(s) downloaded`;
+  setTimeout(()=>{btn.textContent='⬇ Download All PGNs';btn.disabled=false;},3000);
+}
+
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function setStatus(msg){document.getElementById('statusTxt').textContent=msg;}
+
+// ── TOKEN STATUS CHECK ─────────────────────────────────────────
+async function checkToken(){
+  try{
+    const r=await fetch('/api/search?moves=e2e4&max=1');
+    const el=document.getElementById('tokenStatus');
+    if(r.ok){el.textContent='✓ API Connected';el.className='token-status ok';}
+    else if(r.status===401){el.textContent='⚠ Token Missing';el.className='token-status missing';}
+    else{el.textContent=`API ${r.status}`;el.className='token-status missing';}
+  }catch{
+    document.getElementById('tokenStatus').textContent='⚠ API Offline';
+    document.getElementById('tokenStatus').className='token-status missing';
+  }
+}
+checkToken();
+</script>
+</body>
+</html>

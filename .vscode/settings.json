@@ -1,0 +1,8 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^git init && git checkout -b main && git add \\. && git commit -m \"Initial commit\" && gh repo create --public --source=\\. --remote=origin --push --confirm$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}
